@@ -27,10 +27,12 @@ exec bwrap\
   --setenv PATH "/bin:/usr/bin:/lean/bin" \
   --setenv LEAN_SRC_PATH "$LEAN_SRC_PATH" \
   --unshare-user \
+  --unshare-ipc \
   --unshare-pid  \
   --unshare-net  \
   --unshare-uts  \
   --unshare-cgroup \
+  --new-session \
   --die-with-parent \
   --chdir "/$PROJECT_NAME/" \
   lake serve --
