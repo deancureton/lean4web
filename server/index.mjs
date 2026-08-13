@@ -206,7 +206,7 @@ function startServerProcess(project) {
     if (NO_BWRAP) {
       console.warn('Started process without bubblewrap!')
       serverProcess = cp.spawn('lake', ['serve', '--'], { cwd: PROJECT_PATH })
-    } else if (hasWorkingBwrap()) {
+    } else if (hasBwrap) {
       serverProcess = cp.spawn('./bubblewrap.sh', [PROJECT_PATH], {
         cwd: __dirname,
       })
@@ -478,9 +478,52 @@ wss.addListener('connection', async function (ws, req) {
 })
 
 function hasWorkingBwrap() {
-  const which = cp.spawnSync('which', ['bwrap'], { stdio: 'ignore' })
-  if (which.status !== 0) return false
-  const test = cp.spawnSync('bwrap', ['--version'], { stdio: 'ignore' })
+  // `bwrap --version` can succeed when host policy blocks required namespaces.
+  // Exercise the sandbox primitives without starting Lean.
+  const test = cp.spawnSync(
+    'bwrap',
+    [
+      '--ro-bind',
+      '/usr',
+      '/usr',
+      '--ro-bind',
+      '/etc/localtime',
+      '/etc/localtime',
+      '--dev',
+      '/dev',
+      '--tmpfs',
+      '/tmp',
+      '--proc',
+      '/proc',
+      '--symlink',
+      'usr/lib',
+      '/lib',
+      '--symlink',
+      'usr/lib64',
+      '/lib64',
+      '--symlink',
+      'usr/bin',
+      '/bin',
+      '--symlink',
+      'usr/sbin',
+      '/sbin',
+      '--clearenv',
+      '--unshare-user',
+      '--unshare-ipc',
+      '--unshare-pid',
+      '--unshare-net',
+      '--unshare-uts',
+      '--unshare-cgroup',
+      '--new-session',
+      '--die-with-parent',
+      '/usr/bin/true',
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'ignore', 'pipe'], timeout: 5000 },
+  )
+  if (test.status !== 0 && test.error?.code !== 'ENOENT') {
+    const detail = test.error?.message ?? test.stderr.trim()
+    console.warn(`Bubblewrap self-test failed${detail ? `: ${detail}` : '.'}`)
+  }
   return test.status === 0
 }
 
